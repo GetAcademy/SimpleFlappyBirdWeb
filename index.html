@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="no">
+<meta charset="utf-8" />
+<title>Flappy – helt enkel</title>
+<style>
+  html,body{height:100%;margin:0;display:grid;place-items:center;background:#111}
+  canvas{background:#cfeefc;border-radius:12px}
+</style>
+
+<canvas id="game" width="420" height="640"></canvas>
+
+<script>
+// === Canvas ===
+const c = document.getElementById("game");
+const ctx = c.getContext("2d");
+
+// === Spilltilstand ===
+let state = "start";  // "start", "play", "over"
+
+// === Fuglen (ingen animasjon) ===
+let birdX = 90;
+let birdY = c.height/2;
+let birdR = 14;
+let vy = 0;
+
+const GRAVITY = 0.45;
+const JUMP = -8;
+
+// === Én pipe ===
+let pipeX = c.width;
+const PIPE_W = 60;
+let gapY = 200;
+const GAP = 160;
+const SPEED = 2.4;
+
+// === Poeng ===
+let score = 0;
+let best = 0;
+
+// === Funksjoner ===
+function resetGame() {
+  state = "start";
+  birdY = c.height/2;
+  vy = 0;
+  pipeX = c.width;
+  gapY = randomGapY();
+  score = 0;
+}
+
+function randomGapY() {
+  // Holder pipen litt innenfor skjermen
+  return 80 + Math.random() * (c.height - 80 - GAP);
+}
+
+function jump() {
+  if (state === "start") state = "play";
+  if (state === "play") vy = JUMP;
+  if (state === "over") resetGame();
+}
+
+// === Input ===
+addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp") jump();
+});
+
+c.addEventListener("pointerdown", jump);
+
+// === Kollisjonshjelpere ===
+function withinPipeX() {
+  return (
+    birdX + birdR > pipeX &&
+    birdX - birdR < pipeX + PIPE_W
+  );
+}
+
+function outsideGapY() {
+  return (
+    birdY - birdR < gapY ||
+    birdY + birdR > gapY + GAP
+  );
+}
+
+// === Tegning ===
+function draw() {
+  drawBackground();
+  drawPipe();
+  drawBird();
+  drawHUD();
+}
+
+function drawBackground() {
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#97e697";
+  ctx.fillRect(0, c.height - 40, c.width, 40);
+}
+
+function drawBird() {
+  ctx.beginPath();
+  ctx.arc(birdX, birdY, birdR, 0, Math.PI*2);
+  ctx.fillStyle = "#ffd166"; // Fast farge, ingen animasjon
+  ctx.fill();
+
+  // Enkel "nebb"-prikk
+  ctx.fillStyle = "#e63946";
+  ctx.fillRect(birdX + birdR - 3, birdY - 2, 7, 4);
+}
+
+function drawPipe() {
+  ctx.fillStyle = "#4caf50";
+  // topp
+  ctx.fillRect(pipeX, 0, PIPE_W, gapY);
+  // bunn
+  ctx.fillRect(pipeX, gapY + GAP, PIPE_W, c.height - (gapY + GAP));
+}
+
+function drawHUD() {
+  ctx.fillStyle = "white";
+  ctx.font = "bold 40px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(score, c.width/2, 60);
+
+  if (state === "start") {
+    drawText("Klikk/SPACE for å starte", c.height/2);
+  } else if (state === "over") {
+    drawText("Game Over", c.height/2 - 20);
+    drawText(`Score: ${score}  Best: ${best}`, c.height/2 + 20, 22);
+    drawText("Klikk/SPACE for å prøve igjen", c.height/2 + 60, 18);
+  }
+}
+
+function drawText(txt, y, size=28) {
+  ctx.fillStyle = "white";
+  ctx.font = `bold ${size}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.fillText(txt, c.width/2, y);
+}
+
+// === Spilloppdatering ===
+function update() {
+  if (state === "play") {
+    // Fuglen
+    vy += GRAVITY;
+    birdY += vy;
+
+    // Pipe
+    pipeX -= SPEED;
+
+    // Reset pipe + score
+    if (pipeX + PIPE_W < 0) {
+      pipeX = c.width;
+      gapY = randomGapY();
+      score++;
+    }
+
+    // Kollisjon topp/bunn
+    if (birdY - birdR < 0 || birdY + birdR > c.height) {
+      gameOver();
+    }
+
+    // Kollisjon med pipe
+    if (withinPipeX() && outsideGapY()) {
+      gameOver();
+    }
+  }
+
+  draw();
+  requestAnimationFrame(update);
+}
+
+function gameOver() {
+  state = "over";
+  if (score > best) best = score;
+}
+
+// === Start spill ===
+resetGame();
+update();
+</script>
+</html>
